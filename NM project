@@ -1,0 +1,513 @@
+import { useState, useEffect, useRef } from "react";
+
+const SUBJECTS = ["Mathematics", "Physics", "Computer Science", "Literature", "History", "Chemistry", "Biology", "Economics"];
+
+const SAMPLE_DATA = [
+  { id: 1, title: "Calculus Problem Set 4", subject: "Mathematics", dueDate: "2026-06-20", status: "Submitted" },
+  { id: 2, title: "Quantum Mechanics Lab Report", subject: "Physics", dueDate: "2026-06-22", status: "Late" },
+  { id: 3, title: "Binary Search Tree Implementation", subject: "Computer Science", dueDate: "2026-06-25", status: "Pending" },
+  { id: 4, title: "Shakespearean Analysis Essay", subject: "Literature", dueDate: "2026-06-18", status: "Submitted" },
+  { id: 5, title: "World War II Research Paper", subject: "History", dueDate: "2026-06-28", status: "Pending" },
+  { id: 6, title: "Organic Chemistry Reactions", subject: "Chemistry", dueDate: "2026-06-15", status: "Late" },
+];
+
+const STATUS_CONFIG = {
+  Submitted: { color: "#10b981", bg: "rgba(16,185,129,0.15)", border: "rgba(16,185,129,0.35)", icon: "✓" },
+  Pending:   { color: "#f59e0b", bg: "rgba(245,158,11,0.15)", border: "rgba(245,158,11,0.35)", icon: "⏳" },
+  Late:      { color: "#ef4444", bg: "rgba(239,68,68,0.15)",  border: "rgba(239,68,68,0.35)",  icon: "!" },
+};
+
+function AnimatedCounter({ target }) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let start = 0;
+    const end = target;
+    if (start === end) return;
+    const step = Math.max(1, Math.floor(end / 20));
+    const timer = setInterval(() => {
+      start += step;
+      if (start >= end) { setCount(end); clearInterval(timer); }
+      else setCount(start);
+    }, 40);
+    return () => clearInterval(timer);
+  }, [target]);
+  return <span>{count}</span>;
+}
+
+export default function App() {
+  const [assignments, setAssignments] = useState(SAMPLE_DATA);
+  const [filterSubject, setFilterSubject] = useState("All");
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ title: "", subject: SUBJECTS[0], dueDate: "" });
+  const [formError, setFormError] = useState("");
+  const [toast, setToast] = useState(null);
+  const nextId = useRef(100);
+
+  const allSubjects = ["All", ...Array.from(new Set(assignments.map(a => a.subject)))];
+  const filtered = filterSubject === "All" ? assignments : assignments.filter(a => a.subject === filterSubject);
+
+  const counts = {
+    total: assignments.length,
+    submitted: assignments.filter(a => a.status === "Submitted").length,
+    pending: assignments.filter(a => a.status === "Pending").length,
+    late: assignments.filter(a => a.status === "Late").length,
+  };
+
+  function showToast(msg, type = "success") {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 2800);
+  }
+
+  function handleAdd() {
+    if (!form.title.trim()) { setFormError("Assignment title is required."); return; }
+    if (!form.dueDate) { setFormError("Due date is required."); return; }
+    setFormError("");
+    const newAssignment = { id: nextId.current++, title: form.title.trim(), subject: form.subject, dueDate: form.dueDate, status: "Pending" };
+    setAssignments(prev => [newAssignment, ...prev]);
+    setForm({ title: "", subject: SUBJECTS[0], dueDate: "" });
+    setShowForm(false);
+    showToast(`"${newAssignment.title}" added successfully`);
+  }
+
+  function updateStatus(id, status) {
+    setAssignments(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+    showToast(`Marked as ${status}`, status === "Submitted" ? "success" : status === "Late" ? "error" : "warn");
+  }
+
+  function handleDelete(id) {
+    const a = assignments.find(x => x.id === id);
+    setAssignments(prev => prev.filter(x => x.id !== id));
+    showToast(`"${a.title}" removed`, "error");
+  }
+
+  function formatDate(d) {
+    const date = new Date(d + "T00:00:00");
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  const styles = {
+    root: {
+      minHeight: "100vh",
+      background: "linear-gradient(135deg, #0f0c29 0%, #1a1a4e 40%, #24243e 70%, #0d1b2a 100%)",
+      fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
+      color: "#e2e8f0",
+      padding: "0 0 60px 0",
+      position: "relative",
+      overflow: "hidden",
+    },
+    orb1: {
+      position: "fixed", top: "-120px", right: "-80px", width: "420px", height: "420px",
+      borderRadius: "50%", background: "radial-gradient(circle, rgba(99,102,241,0.18) 0%, transparent 70%)",
+      pointerEvents: "none", zIndex: 0,
+    },
+    orb2: {
+      position: "fixed", bottom: "-100px", left: "-60px", width: "380px", height: "380px",
+      borderRadius: "50%", background: "radial-gradient(circle, rgba(20,184,166,0.14) 0%, transparent 70%)",
+      pointerEvents: "none", zIndex: 0,
+    },
+    header: {
+      position: "relative", zIndex: 2,
+      background: "rgba(15,12,41,0.7)",
+      backdropFilter: "blur(20px)",
+      borderBottom: "1px solid rgba(255,255,255,0.07)",
+      padding: "0 32px",
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      height: "72px",
+    },
+    logo: {
+      display: "flex", alignItems: "center", gap: "12px",
+    },
+    logoIcon: {
+      width: "38px", height: "38px", borderRadius: "10px",
+      background: "linear-gradient(135deg, #6366f1, #14b8a6)",
+      display: "flex", alignItems: "center", justifyContent: "center",
+      fontSize: "18px", fontWeight: "900",
+      boxShadow: "0 4px 15px rgba(99,102,241,0.4)",
+    },
+    logoText: {
+      fontSize: "17px", fontWeight: "700", letterSpacing: "-0.3px",
+      color: "#f1f5f9",
+    },
+    logoSub: {
+      fontSize: "11px", color: "#94a3b8", fontWeight: "400", display: "block", marginTop: "1px",
+    },
+    addBtn: {
+      padding: "9px 20px",
+      background: "linear-gradient(135deg, #6366f1, #14b8a6)",
+      border: "none", borderRadius: "10px",
+      color: "#fff", fontSize: "14px", fontWeight: "600",
+      cursor: "pointer", letterSpacing: "0.2px",
+      boxShadow: "0 4px 20px rgba(99,102,241,0.35)",
+      transition: "all 0.25s ease",
+      display: "flex", alignItems: "center", gap: "6px",
+    },
+    main: {
+      position: "relative", zIndex: 2,
+      maxWidth: "1200px", margin: "0 auto", padding: "40px 24px 0",
+    },
+    pageTitle: {
+      fontSize: "28px", fontWeight: "800", letterSpacing: "-0.5px", marginBottom: "4px",
+      background: "linear-gradient(90deg, #e2e8f0 0%, #a5b4fc 100%)",
+      WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
+    },
+    pageSubtitle: {
+      fontSize: "14px", color: "#64748b", marginBottom: "32px",
+    },
+    statsGrid: {
+      display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginBottom: "32px",
+    },
+    statCard: (accent) => ({
+      background: "rgba(255,255,255,0.04)",
+      border: `1px solid ${accent}33`,
+      borderRadius: "16px",
+      padding: "20px 24px",
+      backdropFilter: "blur(12px)",
+      transition: "transform 0.2s ease, box-shadow 0.2s ease",
+      cursor: "default",
+    }),
+    statNum: (accent) => ({
+      fontSize: "38px", fontWeight: "800", letterSpacing: "-1px",
+      color: accent, lineHeight: 1,
+      fontVariantNumeric: "tabular-nums",
+    }),
+    statLabel: {
+      fontSize: "12px", color: "#94a3b8", fontWeight: "600", textTransform: "uppercase",
+      letterSpacing: "0.8px", marginTop: "8px",
+    },
+    controls: {
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      marginBottom: "20px", gap: "12px", flexWrap: "wrap",
+    },
+    filterWrap: {
+      display: "flex", gap: "8px", flexWrap: "wrap",
+    },
+    filterChip: (active) => ({
+      padding: "6px 14px", borderRadius: "20px",
+      border: active ? "1px solid rgba(99,102,241,0.6)" : "1px solid rgba(255,255,255,0.1)",
+      background: active ? "rgba(99,102,241,0.2)" : "rgba(255,255,255,0.04)",
+      color: active ? "#a5b4fc" : "#94a3b8",
+      fontSize: "13px", fontWeight: active ? "600" : "400",
+      cursor: "pointer", transition: "all 0.2s ease",
+    }),
+    countBadge: {
+      fontSize: "11px", color: "#64748b",
+      padding: "4px 10px",
+      background: "rgba(255,255,255,0.05)",
+      borderRadius: "8px",
+      border: "1px solid rgba(255,255,255,0.06)",
+    },
+    grid: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
+      gap: "16px",
+    },
+    card: {
+      background: "rgba(255,255,255,0.04)",
+      border: "1px solid rgba(255,255,255,0.08)",
+      borderRadius: "18px",
+      padding: "22px 24px",
+      backdropFilter: "blur(16px)",
+      transition: "transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease",
+      animation: "fadeUp 0.4s ease both",
+    },
+    cardTop: {
+      display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px",
+    },
+    cardTitle: {
+      fontSize: "16px", fontWeight: "700", color: "#f1f5f9", lineHeight: "1.3",
+      flex: 1, marginRight: "12px",
+    },
+    badge: (s) => ({
+      padding: "4px 10px", borderRadius: "20px",
+      background: STATUS_CONFIG[s].bg,
+      border: `1px solid ${STATUS_CONFIG[s].border}`,
+      color: STATUS_CONFIG[s].color,
+      fontSize: "12px", fontWeight: "700",
+      whiteSpace: "nowrap",
+      display: "flex", alignItems: "center", gap: "4px",
+    }),
+    cardMeta: {
+      display: "flex", gap: "16px", marginBottom: "18px",
+    },
+    metaItem: {
+      fontSize: "12px", color: "#64748b",
+      display: "flex", alignItems: "center", gap: "5px",
+    },
+    metaIcon: { fontSize: "13px" },
+    actionRow: {
+      display: "flex", gap: "8px", flexWrap: "wrap",
+    },
+    actionBtn: (type) => {
+      const configs = {
+        submitted: { bg: "rgba(16,185,129,0.12)", border: "rgba(16,185,129,0.3)", color: "#10b981", hover: "rgba(16,185,129,0.22)" },
+        pending:   { bg: "rgba(245,158,11,0.12)", border: "rgba(245,158,11,0.3)", color: "#f59e0b", hover: "rgba(245,158,11,0.22)" },
+        late:      { bg: "rgba(239,68,68,0.12)",  border: "rgba(239,68,68,0.3)",  color: "#ef4444", hover: "rgba(239,68,68,0.22)" },
+        delete:    { bg: "rgba(100,116,139,0.1)", border: "rgba(100,116,139,0.2)", color: "#64748b", hover: "rgba(100,116,139,0.2)" },
+      };
+      const c = configs[type];
+      return {
+        padding: "6px 12px", borderRadius: "8px",
+        border: `1px solid ${c.border}`,
+        background: c.bg, color: c.color,
+        fontSize: "12px", fontWeight: "600",
+        cursor: "pointer", transition: "all 0.2s ease",
+      };
+    },
+    modal: {
+      position: "fixed", inset: 0, zIndex: 100,
+      background: "rgba(0,0,0,0.65)", backdropFilter: "blur(8px)",
+      display: "flex", alignItems: "center", justifyContent: "center",
+      animation: "fadeIn 0.2s ease",
+    },
+    modalBox: {
+      background: "linear-gradient(145deg, #1e1b4b, #1a1a3e)",
+      border: "1px solid rgba(99,102,241,0.25)",
+      borderRadius: "22px", padding: "36px",
+      width: "100%", maxWidth: "460px",
+      boxShadow: "0 30px 80px rgba(0,0,0,0.6)",
+      animation: "slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1)",
+    },
+    modalTitle: {
+      fontSize: "20px", fontWeight: "800", color: "#f1f5f9",
+      marginBottom: "24px", letterSpacing: "-0.3px",
+    },
+    field: { marginBottom: "18px" },
+    label: {
+      display: "block", fontSize: "12px", fontWeight: "600",
+      color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.6px",
+      marginBottom: "8px",
+    },
+    input: {
+      width: "100%", padding: "11px 14px", borderRadius: "10px",
+      background: "rgba(255,255,255,0.06)",
+      border: "1px solid rgba(255,255,255,0.12)",
+      color: "#f1f5f9", fontSize: "14px",
+      outline: "none", boxSizing: "border-box",
+      transition: "border-color 0.2s ease",
+    },
+    errorText: {
+      color: "#ef4444", fontSize: "12px", marginBottom: "14px",
+    },
+    modalActions: {
+      display: "flex", gap: "12px", justifyContent: "flex-end", marginTop: "8px",
+    },
+    cancelBtn: {
+      padding: "10px 20px", borderRadius: "10px",
+      border: "1px solid rgba(255,255,255,0.1)",
+      background: "transparent", color: "#94a3b8",
+      fontSize: "14px", fontWeight: "600", cursor: "pointer",
+    },
+    saveBtn: {
+      padding: "10px 24px", borderRadius: "10px",
+      background: "linear-gradient(135deg, #6366f1, #14b8a6)",
+      border: "none", color: "#fff",
+      fontSize: "14px", fontWeight: "700", cursor: "pointer",
+      boxShadow: "0 4px 15px rgba(99,102,241,0.4)",
+    },
+    toast: (type) => ({
+      position: "fixed", bottom: "28px", right: "28px", zIndex: 200,
+      padding: "14px 20px", borderRadius: "12px",
+      background: type === "success" ? "rgba(16,185,129,0.92)" : type === "error" ? "rgba(239,68,68,0.92)" : "rgba(245,158,11,0.92)",
+      color: "#fff", fontSize: "14px", fontWeight: "600",
+      boxShadow: "0 8px 30px rgba(0,0,0,0.4)",
+      backdropFilter: "blur(12px)",
+      animation: "slideUp 0.3s ease",
+      maxWidth: "320px",
+    }),
+    emptyState: {
+      gridColumn: "1 / -1",
+      textAlign: "center", padding: "60px 20px",
+      color: "#475569",
+    },
+    emptyIcon: { fontSize: "48px", marginBottom: "12px" },
+    emptyText: { fontSize: "16px", fontWeight: "600", marginBottom: "6px", color: "#64748b" },
+    emptySubtext: { fontSize: "13px" },
+  };
+
+  return (
+    <div style={styles.root}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        @keyframes fadeUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; } to { opacity: 1; }
+        }
+        @keyframes slideUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+        .assign-card:hover { transform: translateY(-4px); box-shadow: 0 16px 48px rgba(0,0,0,0.35); border-color: rgba(99,102,241,0.2) !important; }
+        .add-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(99,102,241,0.5) !important; }
+        .action-btn:hover { transform: translateY(-1px); filter: brightness(1.15); }
+        .filter-chip:hover { border-color: rgba(99,102,241,0.4) !important; color: #c7d2fe !important; }
+        input:focus, select:focus { border-color: rgba(99,102,241,0.5) !important; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
+      `}</style>
+
+      <div style={styles.orb1} />
+      <div style={styles.orb2} />
+
+      {/* Header */}
+      <header style={styles.header}>
+        <div style={styles.logo}>
+          <div style={styles.logoIcon}>📋</div>
+          <div>
+            <span style={styles.logoText}>AssignTrack</span>
+            <span style={styles.logoSub}>Faculty Dashboard</span>
+          </div>
+        </div>
+        <button
+          className="add-btn"
+          style={styles.addBtn}
+          onClick={() => { setShowForm(true); setFormError(""); }}
+        >
+          <span style={{ fontSize: "18px", lineHeight: 1 }}>+</span> New Assignment
+        </button>
+      </header>
+
+      {/* Main */}
+      <main style={styles.main}>
+        <div style={styles.pageTitle}>COLLEGE ASSIGNMENT SUBMISSION TRACKER</div>
+        <div style={styles.pageSubtitle}>Track, manage, and monitor all course submissions in one place.</div>
+
+        {/* Stats */}
+        <div style={styles.statsGrid}>
+          {[
+            { label: "Total", value: counts.total, accent: "#a5b4fc" },
+            { label: "Submitted", value: counts.submitted, accent: "#10b981" },
+            { label: "Pending", value: counts.pending, accent: "#f59e0b" },
+            { label: "Late", value: counts.late, accent: "#ef4444" },
+          ].map(({ label, value, accent }, i) => (
+            <div
+              key={label}
+              className="stat-card"
+              style={{ ...styles.statCard(accent), animationDelay: `${i * 0.08}s`, animation: "fadeUp 0.5s ease both" }}
+            >
+              <div style={styles.statNum(accent)}><AnimatedCounter target={value} /></div>
+              <div style={styles.statLabel}>{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Filters */}
+        <div style={styles.controls}>
+          <div style={styles.filterWrap}>
+            {allSubjects.map(s => (
+              <button
+                key={s}
+                className="filter-chip"
+                style={styles.filterChip(filterSubject === s)}
+                onClick={() => setFilterSubject(s)}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <span style={styles.countBadge}>
+            {filtered.length} assignment{filtered.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        {/* Cards */}
+        <div style={styles.grid}>
+          {filtered.length === 0 ? (
+            <div style={styles.emptyState}>
+              <div style={styles.emptyIcon}>📭</div>
+              <div style={styles.emptyText}>No assignments found</div>
+              <div style={styles.emptySubtext}>Try a different filter or add a new assignment.</div>
+            </div>
+          ) : (
+            filtered.map((a, i) => (
+              <div
+                key={a.id}
+                className="assign-card"
+                style={{ ...styles.card, animationDelay: `${i * 0.06}s` }}
+              >
+                <div style={styles.cardTop}>
+                  <div style={styles.cardTitle}>{a.title}</div>
+                  <div style={styles.badge(a.status)}>
+                    <span>{STATUS_CONFIG[a.status].icon}</span> {a.status}
+                  </div>
+                </div>
+                <div style={styles.cardMeta}>
+                  <span style={styles.metaItem}><span style={styles.metaIcon}>📚</span> {a.subject}</span>
+                  <span style={styles.metaItem}><span style={styles.metaIcon}>📅</span> {formatDate(a.dueDate)}</span>
+                </div>
+                <div style={styles.actionRow}>
+                  {a.status !== "Submitted" && (
+                    <button className="action-btn" style={styles.actionBtn("submitted")} onClick={() => updateStatus(a.id, "Submitted")}>✓ Submitted</button>
+                  )}
+                  {a.status !== "Pending" && (
+                    <button className="action-btn" style={styles.actionBtn("pending")} onClick={() => updateStatus(a.id, "Pending")}>⏳ Pending</button>
+                  )}
+                  {a.status !== "Late" && (
+                    <button className="action-btn" style={styles.actionBtn("late")} onClick={() => updateStatus(a.id, "Late")}>! Late</button>
+                  )}
+                  <button className="action-btn" style={styles.actionBtn("delete")} onClick={() => handleDelete(a.id)}>🗑</button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </main>
+
+      {/* Modal */}
+      {showForm && (
+        <div style={styles.modal} onClick={(e) => { if (e.target === e.currentTarget) setShowForm(false); }}>
+          <div style={styles.modalBox}>
+            <div style={styles.modalTitle}>Add New Assignment</div>
+
+            <div style={styles.field}>
+              <label style={styles.label}>Assignment Title</label>
+              <input
+                style={styles.input}
+                placeholder="e.g. Calculus Problem Set 5"
+                value={form.title}
+                onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                onKeyDown={e => e.key === "Enter" && handleAdd()}
+                autoFocus
+              />
+            </div>
+
+            <div style={styles.field}>
+              <label style={styles.label}>Subject</label>
+              <select
+                style={styles.input}
+                value={form.subject}
+                onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
+              >
+                {SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+
+            <div style={styles.field}>
+              <label style={styles.label}>Due Date</label>
+              <input
+                type="date"
+                style={{ ...styles.input, colorScheme: "dark" }}
+                value={form.dueDate}
+                onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))}
+              />
+            </div>
+
+            {formError && <div style={styles.errorText}>⚠ {formError}</div>}
+
+            <div style={styles.modalActions}>
+              <button style={styles.cancelBtn} onClick={() => setShowForm(false)}>Cancel</button>
+              <button style={styles.saveBtn} onClick={handleAdd}>Add Assignment</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div style={styles.toast(toast.type)}>{toast.msg}</div>
+      )}
+    </div>
+  );
+}
